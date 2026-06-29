@@ -1,0 +1,10 @@
+^C:\USERS\PONTI\DESKTOP\ROBOTICS-SIMULATION-PLATFORM\SIMULATOR\ENGINE\BUILD\CMAKEFILES\F089FD21A561E131916A6F2BD8E39E47\GENERATE.STAMP.RULE
+setlocal
+"C:\Program Files\CMake\bin\cmake.exe" -SC:/Users/Ponti/Desktop/robotics-simulation-platform/simulator/engine -BC:/Users/Ponti/Desktop/robotics-simulation-platform/simulator/engine/build --check-stamp-list CMakeFiles/generate.stamp.list --vs-solution-file C:/Users/Ponti/Desktop/robotics-simulation-platform/simulator/engine/build/vrs_engine.sln
+if %errorlevel% neq 0 goto :cmEnd
+:cmEnd
+endlocal & call :cmErrorLevel %errorlevel% & goto :cmDone
+:cmErrorLevel
+exit /b %1
+:cmDone
+if %errorlevel% neq 0 goto :VCEnd

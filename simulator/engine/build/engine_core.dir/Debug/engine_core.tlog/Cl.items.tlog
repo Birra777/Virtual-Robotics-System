@@ -1,0 +1,8 @@
+C:\Users\Ponti\Desktop\robotics-simulation-platform\simulator\engine\src\Clock.cpp;C:\Users\Ponti\Desktop\robotics-simulation-platform\simulator\engine\build\engine_core.dir\Debug\Clock.obj
+C:\Users\Ponti\Desktop\robotics-simulation-platform\simulator\engine\src\Engine_simple.cpp;C:\Users\Ponti\Desktop\robotics-simulation-platform\simulator\engine\build\engine_core.dir\Debug\Engine_simple.obj
+C:\Users\Ponti\Desktop\robotics-simulation-platform\simulator\engine\ecs\Registry.cpp;C:\Users\Ponti\Desktop\robotics-simulation-platform\simulator\engine\build\engine_core.dir\Debug\Registry.obj
+C:\Users\Ponti\Desktop\robotics-simulation-platform\simulator\engine\ecs\Entity.cpp;C:\Users\Ponti\Desktop\robotics-simulation-platform\simulator\engine\build\engine_core.dir\Debug\Entity.obj
+C:\Users\Ponti\Desktop\robotics-simulation-platform\simulator\engine\ecs\Component.cpp;C:\Users\Ponti\Desktop\robotics-simulation-platform\simulator\engine\build\engine_core.dir\Debug\Component.obj
+C:\Users\Ponti\Desktop\robotics-simulation-platform\simulator\engine\ecs\System.cpp;C:\Users\Ponti\Desktop\robotics-simulation-platform\simulator\engine\build\engine_core.dir\Debug\System.obj
+C:\Users\Ponti\Desktop\robotics-simulation-platform\simulator\engine\ecs\SystemGraph.cpp;C:\Users\Ponti\Desktop\robotics-simulation-platform\simulator\engine\build\engine_core.dir\Debug\SystemGraph.obj
+C:\Users\Ponti\Desktop\robotics-simulation-platform\simulator\engine\physics\PhysicsInterface.cpp;C:\Users\Ponti\Desktop\robotics-simulation-platform\simulator\engine\build\engine_core.dir\Debug\PhysicsInterface.obj

@@ -1,0 +1,126 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: orchestrator
+  namespace: robotics-simulator
+  labels:
+    app: orchestrator
+    version: v1
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: orchestrator
+  template:
+    metadata:
+      labels:
+        app: orchestrator
+        version: v1
+    spec:
+      serviceAccountName: simulator-orchestrator
+      containers:
+      - name: orchestrator
+        image: vrs-orchestrator:latest
+        imagePullPolicy: Always
+        ports:
+        - containerPort: 50050
+          name: grpc
+          protocol: TCP
+        env:
+        - name: PORT
+          valueFrom:
+            configMapKeyRef:
+              name: simulator-config
+              key: ORCHESTRATOR_PORT
+        - name: ENGINE_IMAGE
+          valueFrom:
+            configMapKeyRef:
+              name: simulator-config
+              key: ENGINE_IMAGE
+        - name: LOG_LEVEL
+          valueFrom:
+            configMapKeyRef:
+              name: simulator-config
+              key: LOG_LEVEL
+        resources:
+          requests:
+            memory: "128Mi"
+            cpu: "100m"
+          limits:
+            memory: "512Mi"
+            cpu: "500m"
+        livenessProbe:
+          exec:
+            command:
+            - /app/orchestrator
+            - --health-check
+          initialDelaySeconds: 30
+          periodSeconds: 10
+        readinessProbe:
+          exec:
+            command:
+            - /app/orchestrator
+            - --health-check
+          initialDelaySeconds: 5
+          periodSeconds: 5
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          runAsNonRoot: true
+          runAsUser: 1000
+          capabilities:
+            drop:
+            - ALL
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: orchestrator-service
+  namespace: robotics-simulator
+  labels:
+    app: orchestrator
+spec:
+  type: ClusterIP
+  ports:
+  - port: 50050
+    targetPort: 50050
+    protocol: TCP
+    name: grpc
+  selector:
+    app: orchestrator
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: simulator-orchestrator
+  namespace: robotics-simulator
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: simulator-orchestrator
+  namespace: robotics-simulator
+rules:
+- apiGroups: [""]
+  resources: ["pods"]
+  verbs: ["create", "get", "list", "watch", "delete"]
+- apiGroups: ["apps"]
+  resources: ["deployments"]
+  verbs: ["create", "get", "list", "watch", "delete"]
+- apiGroups: ["batch"]
+  resources: ["jobs"]
+  verbs: ["create", "get", "list", "watch", "delete"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: simulator-orchestrator
+  namespace: robotics-simulator
+subjects:
+- kind: ServiceAccount
+  name: simulator-orchestrator
+  namespace: robotics-simulator
+roleRef:
+  kind: Role
+  name: simulator-orchestrator
+  apiGroup: rbac.authorization.k8s.io

@@ -1,0 +1,156 @@
+<!doctype html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Robotics Simulation Platform</title><script src="https://unpkg.com/cannon@0.20.0/build/cannon.min.js"></script><script src="https://unpkg.com/cannon@0.20.0/tools/threejs/CannonDebugRenderer.js"></script><style>/* Critical styles so the page is usable even if external CSS fails */
+    body { margin: 0; padding: 0; font-family: Arial, sans-serif; }
+    .container { display: flex; flex-direction: column; height: 100vh; }
+    .main-nav { background-color: #2c3e50; color: white; padding: 10px; display: flex; justify-content: space-between; }
+    .main-content { display: flex; flex: 1; overflow: hidden; }
+    .left-panel, .right-panel { width: 250px; background-color: #f5f5f5; padding: 10px; }
+    .center-panel { flex: 1; position: relative; }
+    #simulation-canvas { width: 100%; height: 100%; }
+    button { background-color: #3498db; color: white; border: none; padding: 8px 12px; margin: 2px; cursor: pointer; }
+    .bottom-panel { height: 150px; background-color: #2c3e50; color: white; padding: 10px; }
+    #console-output { height: 100px; background-color: #34495e; padding: 10px; overflow: auto; font-family: monospace; }
+    
+    /* Loading spinner */
+    .loading-overlay {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background-color: rgba(255, 255, 255, 0.8);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      z-index: 1000;
+    }
+    
+    .spinner {
+      border: 4px solid rgba(0, 0, 0, 0.1);
+      border-radius: 50%;
+      border-top: 4px solid #3498db;
+      width: 40px;
+      height: 40px;
+      margin-bottom: 10px;
+      animation: spin 1s linear infinite;
+    }
+    
+    @keyframes spin {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }</style><link href="css/main.bc1a6eab0d15b28e5976.css" rel="stylesheet"></head><body><div class="container"><nav class="main-nav"><div class="logo">Sim Auto-Bots</div><div class="menu"><button id="new-project">New</button> <button id="save-project">Save</button> <button id="load-project">Load</button> <button id="run-simulation">Run</button> <button id="stop-simulation">Stop</button> <button id="deploy-to-hardware">Deploy</button></div><div class="user-profile"><span id="user-name">Guest</span></div></nav><div class="main-content"><div class="left-panel"><div class="robot-components"><h3>Robot Components</h3><div class="component-list"><div class="component" draggable="true" data-type="chassis">Chassis</div><div class="component" draggable="true" data-type="motor">Motor</div><div class="component" draggable="true" data-type="sensor">Sensor</div><div class="component" draggable="true" data-type="wheel">Wheel</div><div class="component" draggable="true" data-type="arm">Robotic Arm</div></div></div></div><div class="center-panel"><div class="simulation-canvas-container"><div id="simulation-canvas"></div><div class="simulation-controls"><button id="zoom-in">+</button> <button id="zoom-out">-</button> <button id="reset-view">Reset View</button></div></div></div><div class="right-panel"><div class="tabs"><button class="tab-btn active" data-tab="blockly">Blocks</button> <button class="tab-btn" data-tab="python">Python</button> <button class="tab-btn" data-tab="properties">Properties</button></div><div class="tab-content"><div id="blockly-editor" class="editor active" data-tab="blockly"><div id="blockly-div" style="height: 100%; width: 100%;"></div></div><div id="python-editor" class="editor" data-tab="python"><textarea id="python-code" style="width: 100%; height: 300px; resize: vertical;"></textarea></div><div id="properties-panel" class="editor" data-tab="properties"><div class="property-list"></div></div></div></div></div><div class="bottom-panel"><div class="console"><div class="console-header"><span>Console</span> <button id="clear-console">Clear</button></div><div id="console-output"></div></div></div></div><script>// Create a global function to move robots that works regardless of app structure
+    window.moveRobot = function(forward, turn) {
+      console.log('Global moveRobot called with:', forward, turn);
+      
+      // Use the global _simulationManager reference
+      if (window._simulationManager) {
+        // Use the manager's direct methods to move the first robot
+        if (window._simulationManager.robots && window._simulationManager.robots.size > 0) {
+          const robotId = Array.from(window._simulationManager.robots.keys())[0];
+          console.log('Moving robot with ID:', robotId);
+          
+          // Use the update method which already has all the code to move a robot
+          window._simulationManager.updateRobot(robotId, { forward, turn });
+          return true;
+        }
+        else if (window._simulationManager.scene) {
+          // Try to find robot meshes directly in the scene
+          const scene = window._simulationManager.scene;
+          let foundObject = false;
+          
+          scene.traverse(function(object) {
+            if (foundObject) return; // Only move one object
+            
+            if (object.isMesh && 
+                (object.name.toLowerCase().includes('robot') || 
+                 object.name.toLowerCase().includes('chassis') || 
+                 object.name.toLowerCase().includes('block'))) {
+              
+              console.log('Found robot/chassis object:', object.name);
+              
+              // Apply movement
+              const speed = forward * 0.1;
+              const turnSpeed = turn * 0.05;
+              
+              // Move forward in the direction the object is facing
+              const direction = new THREE.Vector3(0, 0, 1);
+              direction.applyQuaternion(object.quaternion);
+              direction.multiplyScalar(speed);
+              object.position.add(direction);
+              
+              // Apply rotation
+              object.rotation.y += turnSpeed;
+              
+              foundObject = true;
+            }
+          });
+          
+          return foundObject;
+        }
+      }
+      
+      // Fallback to old approach
+      const canvas = document.getElementById('simulation-canvas');
+      if (!canvas) {
+        console.error('Cannot find simulation canvas');
+        return false;
+      }
+      
+      // Try to find objects directly in the scene
+      const scene = canvas._scene;
+      if (scene) {
+        let foundObject = false;
+        scene.traverse(function(object) {
+          if (foundObject) return; // Only move one object
+          
+          if (object.isMesh && 
+              (object.name.toLowerCase().includes('robot') || 
+               object.name.toLowerCase().includes('chassis') || 
+               object.name.toLowerCase().includes('block'))) {
+            
+            console.log('Found robot/chassis object:', object.name);
+            
+            // Apply movement
+            const speed = forward * 0.1;
+            const turnSpeed = turn * 0.05;
+            
+            // Move forward in the direction the object is facing
+            const direction = new THREE.Vector3(0, 0, 1);
+            direction.applyQuaternion(object.quaternion);
+            direction.multiplyScalar(speed);
+            object.position.add(direction);
+            
+            // Apply rotation
+            object.rotation.y += turnSpeed;
+            
+            foundObject = true;
+          }
+        });
+        
+        return foundObject;
+      } else {
+        console.error('No scene found on canvas');
+        return false;
+      }
+      
+      return false;
+    };
+    
+    // Make scene accessible to our global function
+    document.addEventListener('DOMContentLoaded', function() {
+      // Check every second for the scene to be available
+      const checkInterval = setInterval(function() {
+        const canvas = document.getElementById('simulation-canvas');
+        // Try to find THREE.js objects from app
+        if (window.app && window.app.simulation && window.app.simulation.scene) {
+          canvas._scene = window.app.simulation.scene;
+          console.log('Found scene from app.simulation');
+          clearInterval(checkInterval);
+        } 
+        else if (window.app && window.app.simulationManager && window.app.simulationManager.scene) {
+          canvas._scene = window.app.simulationManager.scene;
+          console.log('Found scene from app.simulationManager');
+          clearInterval(checkInterval);
+        }
+      }, 1000);
+    });</script><script defer="defer" src="js/main.d3a1a04e96e972379695.js"></script></body></html>

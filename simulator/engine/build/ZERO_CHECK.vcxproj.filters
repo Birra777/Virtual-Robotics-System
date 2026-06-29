@@ -1,0 +1,13 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="17.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+    <CustomBuild Include="C:\Users\Ponti\Desktop\robotics-simulation-platform\simulator\engine\build\CMakeFiles\f089fd21a561e131916a6f2bd8e39e47\generate.stamp.rule">
+      <Filter>CMake Rules</Filter>
+    </CustomBuild>
+  </ItemGroup>
+  <ItemGroup>
+    <Filter Include="CMake Rules">
+      <UniqueIdentifier>{876DC103-D0E3-340D-84E9-8F293266CF98}</UniqueIdentifier>
+    </Filter>
+  </ItemGroup>
+</Project>

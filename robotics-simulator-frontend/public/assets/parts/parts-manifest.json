@@ -1,0 +1,629 @@
+{
+  "schema_version": "1.0.0",
+  "generated_at": "2025-09-26T12:45:00Z",
+  "manifest_version": "1.0.0",
+  "total_parts": 20,
+  "categories": [
+    "chassis",
+    "actuators",
+    "sensors",
+    "power",
+    "controllers",
+    "structural"
+  ],
+  "parts": [
+    {
+      "part_id": "chassis_basic",
+      "name": "Basic Chassis",
+      "type": "chassis",
+      "category": "structural",
+      "tags": ["foundation", "mounting", "educational"],
+      "priority": 1,
+      "source": "custom",
+      "license": "MIT",
+      "description": "Educational rectangular chassis with mounting points",
+      "model_url": "/assets/parts/chassis_basic/model.glb",
+      "thumbnail_url": "/assets/parts/chassis_basic/thumbnail.png",
+      "icon_url": "/assets/parts/chassis_basic/icon.svg",
+      "metadata_url": "/assets/parts/chassis_basic/metadata.json",
+      "collision_url": "/assets/parts/chassis_basic/collision.glb",
+      "lod_urls": {
+        "high": "/assets/parts/chassis_basic/model_high.glb",
+        "medium": "/assets/parts/chassis_basic/model.glb",
+        "low": "/assets/parts/chassis_basic/model_low.glb"
+      },
+      "physics": {
+        "mass": 0.5,
+        "material": "aluminum"
+      },
+      "dimensions": {
+        "length": 140,
+        "width": 100,
+        "height": 40
+      },
+      "educational_level": ["elementary", "middle", "high"]
+    },
+    {
+      "part_id": "wheel_standard",
+      "name": "Standard Drive Wheel",
+      "type": "wheel",
+      "category": "actuators",
+      "tags": ["mobility", "drive", "basic"],
+      "priority": 1,
+      "source": "custom",
+      "license": "MIT",
+      "description": "Standard rubber drive wheel for educational robots",
+      "model_url": "/assets/parts/wheel_standard/model.glb",
+      "thumbnail_url": "/assets/parts/wheel_standard/thumbnail.png",
+      "icon_url": "/assets/parts/wheel_standard/icon.svg",
+      "metadata_url": "/assets/parts/wheel_standard/metadata.json",
+      "collision_url": "/assets/parts/wheel_standard/collision.glb",
+      "lod_urls": {
+        "high": "/assets/parts/wheel_standard/model_high.glb",
+        "medium": "/assets/parts/wheel_standard/model.glb",
+        "low": "/assets/parts/wheel_standard/model_low.glb"
+      },
+      "physics": {
+        "mass": 0.1,
+        "material": "rubber"
+      },
+      "dimensions": {
+        "diameter": 60,
+        "width": 20
+      },
+      "educational_level": ["elementary", "middle", "high"]
+    },
+    {
+      "part_id": "dc_motor",
+      "name": "DC Motor",
+      "type": "motor",
+      "category": "actuators",
+      "tags": ["actuator", "drive", "electrical"],
+      "priority": 1,
+      "source": "custom",
+      "license": "MIT",
+      "description": "Standard DC motor for robot locomotion",
+      "model_url": "/assets/parts/dc_motor/model.glb",
+      "thumbnail_url": "/assets/parts/dc_motor/thumbnail.png",
+      "icon_url": "/assets/parts/dc_motor/icon.svg",
+      "metadata_url": "/assets/parts/dc_motor/metadata.json",
+      "collision_url": "/assets/parts/dc_motor/collision.glb",
+      "lod_urls": {
+        "high": "/assets/parts/dc_motor/model_high.glb",
+        "medium": "/assets/parts/dc_motor/model.glb",
+        "low": "/assets/parts/dc_motor/model_low.glb"
+      },
+      "physics": {
+        "mass": 0.2,
+        "material": "metal"
+      },
+      "dimensions": {
+        "length": 35,
+        "diameter": 22
+      },
+      "educational_level": ["middle", "high"]
+    },
+    {
+      "part_id": "servo_standard",
+      "name": "Standard Servo",
+      "type": "servo",
+      "category": "actuators",
+      "tags": ["actuator", "precision", "programmable"],
+      "priority": 1,
+      "source": "custom",
+      "license": "MIT",
+      "description": "Standard servo motor for precise positioning",
+      "model_url": "/assets/parts/servo_standard/model.glb",
+      "thumbnail_url": "/assets/parts/servo_standard/thumbnail.png",
+      "icon_url": "/assets/parts/servo_standard/icon.svg",
+      "metadata_url": "/assets/parts/servo_standard/metadata.json",
+      "collision_url": "/assets/parts/servo_standard/collision.glb",
+      "lod_urls": {
+        "high": "/assets/parts/servo_standard/model_high.glb",
+        "medium": "/assets/parts/servo_standard/model.glb",
+        "low": "/assets/parts/servo_standard/model_low.glb"
+      },
+      "physics": {
+        "mass": 0.055,
+        "material": "plastic_metal"
+      },
+      "dimensions": {
+        "length": 40.7,
+        "width": 19.7,
+        "height": 42.9
+      },
+      "educational_level": ["middle", "high"]
+    },
+    {
+      "part_id": "battery_pack",
+      "name": "Battery Pack",
+      "type": "power",
+      "category": "power",
+      "tags": ["power", "energy", "portable"],
+      "priority": 1,
+      "source": "custom",
+      "license": "MIT",
+      "description": "Rechargeable battery pack for robot power",
+      "model_url": "/assets/parts/battery_pack/model.glb",
+      "thumbnail_url": "/assets/parts/battery_pack/thumbnail.png",
+      "icon_url": "/assets/parts/battery_pack/icon.svg",
+      "metadata_url": "/assets/parts/battery_pack/metadata.json",
+      "collision_url": "/assets/parts/battery_pack/collision.glb",
+      "lod_urls": {
+        "high": "/assets/parts/battery_pack/model_high.glb",
+        "medium": "/assets/parts/battery_pack/model.glb",
+        "low": "/assets/parts/battery_pack/model_low.glb"
+      },
+      "physics": {
+        "mass": 0.3,
+        "material": "plastic"
+      },
+      "dimensions": {
+        "length": 40,
+        "width": 40,
+        "height": 55
+      },
+      "educational_level": ["elementary", "middle", "high"]
+    },
+    {
+      "part_id": "ultrasonic_sensor",
+      "name": "Ultrasonic Sensor",
+      "type": "sensor",
+      "category": "sensors",
+      "tags": ["distance", "obstacle", "detection"],
+      "priority": 2,
+      "source": "reuse",
+      "license": "CC-BY-4.0",
+      "description": "HC-SR04 ultrasonic distance sensor",
+      "model_url": "/assets/parts/ultrasonic_sensor/model.glb",
+      "thumbnail_url": "/assets/parts/ultrasonic_sensor/thumbnail.png",
+      "icon_url": "/assets/parts/ultrasonic_sensor/icon.svg",
+      "metadata_url": "/assets/parts/ultrasonic_sensor/metadata.json",
+      "collision_url": "/assets/parts/ultrasonic_sensor/collision.glb",
+      "lod_urls": {
+        "high": "/assets/parts/ultrasonic_sensor/model_high.glb",
+        "medium": "/assets/parts/ultrasonic_sensor/model.glb",
+        "low": "/assets/parts/ultrasonic_sensor/model_low.glb"
+      },
+      "physics": {
+        "mass": 0.01,
+        "material": "plastic"
+      },
+      "dimensions": {
+        "length": 45,
+        "width": 20,
+        "height": 15
+      },
+      "educational_level": ["middle", "high"]
+    },
+    {
+      "part_id": "camera_module",
+      "name": "Camera Module",
+      "type": "sensor",
+      "category": "sensors",
+      "tags": ["vision", "image", "detection"],
+      "priority": 2,
+      "source": "reuse",
+      "license": "CC-BY-4.0",
+      "description": "Basic camera sensor for computer vision",
+      "model_url": "/assets/parts/camera_module/model.glb",
+      "thumbnail_url": "/assets/parts/camera_module/thumbnail.png",
+      "icon_url": "/assets/parts/camera_module/icon.svg",
+      "metadata_url": "/assets/parts/camera_module/metadata.json",
+      "collision_url": "/assets/parts/camera_module/collision.glb",
+      "lod_urls": {
+        "high": "/assets/parts/camera_module/model_high.glb",
+        "medium": "/assets/parts/camera_module/model.glb",
+        "low": "/assets/parts/camera_module/model_low.glb"
+      },
+      "physics": {
+        "mass": 0.02,
+        "material": "plastic"
+      },
+      "dimensions": {
+        "length": 25,
+        "width": 24,
+        "height": 9
+      },
+      "educational_level": ["high"]
+    },
+    {
+      "part_id": "gripper_basic",
+      "name": "Basic Gripper",
+      "type": "gripper",
+      "category": "actuators",
+      "tags": ["manipulation", "grab", "pick"],
+      "priority": 2,
+      "source": "custom",
+      "license": "MIT",
+      "description": "Simple two-finger gripper for object manipulation",
+      "model_url": "/assets/parts/gripper_basic/model.glb",
+      "thumbnail_url": "/assets/parts/gripper_basic/thumbnail.png",
+      "icon_url": "/assets/parts/gripper_basic/icon.svg",
+      "metadata_url": "/assets/parts/gripper_basic/metadata.json",
+      "collision_url": "/assets/parts/gripper_basic/collision.glb",
+      "lod_urls": {
+        "high": "/assets/parts/gripper_basic/model_high.glb",
+        "medium": "/assets/parts/gripper_basic/model.glb",
+        "low": "/assets/parts/gripper_basic/model_low.glb"
+      },
+      "physics": {
+        "mass": 0.15,
+        "material": "plastic"
+      },
+      "dimensions": {
+        "length": 80,
+        "width": 60,
+        "height": 40
+      },
+      "educational_level": ["middle", "high"]
+    },
+    {
+      "part_id": "led_module",
+      "name": "LED Module",
+      "type": "indicator",
+      "category": "sensors",
+      "tags": ["light", "indicator", "feedback"],
+      "priority": 2,
+      "source": "reuse",
+      "license": "CC0-1.0",
+      "description": "LED indicator light for status feedback",
+      "model_url": "/assets/parts/led_module/model.glb",
+      "thumbnail_url": "/assets/parts/led_module/thumbnail.png",
+      "icon_url": "/assets/parts/led_module/icon.svg",
+      "metadata_url": "/assets/parts/led_module/metadata.json",
+      "collision_url": "/assets/parts/led_module/collision.glb",
+      "lod_urls": {
+        "high": "/assets/parts/led_module/model_high.glb",
+        "medium": "/assets/parts/led_module/model.glb",
+        "low": "/assets/parts/led_module/model_low.glb"
+      },
+      "physics": {
+        "mass": 0.005,
+        "material": "plastic"
+      },
+      "dimensions": {
+        "diameter": 10,
+        "height": 15
+      },
+      "educational_level": ["elementary", "middle", "high"]
+    },
+    {
+      "part_id": "buzzer",
+      "name": "Piezo Buzzer",
+      "type": "audio",
+      "category": "sensors",
+      "tags": ["sound", "alarm", "feedback"],
+      "priority": 2,
+      "source": "reuse",
+      "license": "CC0-1.0",
+      "description": "Piezo buzzer for audio feedback",
+      "model_url": "/assets/parts/buzzer/model.glb",
+      "thumbnail_url": "/assets/parts/buzzer/thumbnail.png",
+      "icon_url": "/assets/parts/buzzer/icon.svg",
+      "metadata_url": "/assets/parts/buzzer/metadata.json",
+      "collision_url": "/assets/parts/buzzer/collision.glb",
+      "lod_urls": {
+        "high": "/assets/parts/buzzer/model_high.glb",
+        "medium": "/assets/parts/buzzer/model.glb",
+        "low": "/assets/parts/buzzer/model_low.glb"
+      },
+      "physics": {
+        "mass": 0.008,
+        "material": "plastic"
+      },
+      "dimensions": {
+        "diameter": 12,
+        "height": 8
+      },
+      "educational_level": ["elementary", "middle", "high"]
+    },
+    {
+      "part_id": "imu_sensor",
+      "name": "IMU Sensor",
+      "type": "sensor",
+      "category": "sensors",
+      "tags": ["orientation", "motion", "9dof"],
+      "priority": 2,
+      "source": "reuse",
+      "license": "CC-BY-4.0",
+      "description": "9-DOF IMU sensor for motion detection",
+      "model_url": "/assets/parts/imu_sensor/model.glb",
+      "thumbnail_url": "/assets/parts/imu_sensor/thumbnail.png",
+      "icon_url": "/assets/parts/imu_sensor/icon.svg",
+      "metadata_url": "/assets/parts/imu_sensor/metadata.json",
+      "collision_url": "/assets/parts/imu_sensor/collision.glb",
+      "lod_urls": {
+        "high": "/assets/parts/imu_sensor/model_high.glb",
+        "medium": "/assets/parts/imu_sensor/model.glb",
+        "low": "/assets/parts/imu_sensor/model_low.glb"
+      },
+      "physics": {
+        "mass": 0.015,
+        "material": "plastic"
+      },
+      "dimensions": {
+        "length": 21,
+        "width": 16,
+        "height": 3
+      },
+      "educational_level": ["high"]
+    },
+    {
+      "part_id": "lidar_2d",
+      "name": "2D LIDAR",
+      "type": "sensor",
+      "category": "sensors",
+      "tags": ["laser", "mapping", "navigation"],
+      "priority": 3,
+      "source": "reuse",
+      "license": "CC-BY-SA-4.0",
+      "description": "2D LIDAR scanner for mapping and navigation",
+      "model_url": "/assets/parts/lidar_2d/model.glb",
+      "thumbnail_url": "/assets/parts/lidar_2d/thumbnail.png",
+      "icon_url": "/assets/parts/lidar_2d/icon.svg",
+      "metadata_url": "/assets/parts/lidar_2d/metadata.json",
+      "collision_url": "/assets/parts/lidar_2d/collision.glb",
+      "lod_urls": {
+        "high": "/assets/parts/lidar_2d/model_high.glb",
+        "medium": "/assets/parts/lidar_2d/model.glb",
+        "low": "/assets/parts/lidar_2d/model_low.glb"
+      },
+      "physics": {
+        "mass": 0.3,
+        "material": "plastic_metal"
+      },
+      "dimensions": {
+        "diameter": 70,
+        "height": 60
+      },
+      "educational_level": ["high"]
+    },
+    {
+      "part_id": "gyroscope",
+      "name": "Gyroscope",
+      "type": "sensor",
+      "category": "sensors",
+      "tags": ["rotation", "angular", "velocity"],
+      "priority": 3,
+      "source": "reuse",
+      "license": "CC-BY-4.0",
+      "description": "Gyroscope sensor for rotation detection",
+      "model_url": "/assets/parts/gyroscope/model.glb",
+      "thumbnail_url": "/assets/parts/gyroscope/thumbnail.png",
+      "icon_url": "/assets/parts/gyroscope/icon.svg",
+      "metadata_url": "/assets/parts/gyroscope/metadata.json",
+      "collision_url": "/assets/parts/gyroscope/collision.glb",
+      "lod_urls": {
+        "high": "/assets/parts/gyroscope/model_high.glb",
+        "medium": "/assets/parts/gyroscope/model.glb",
+        "low": "/assets/parts/gyroscope/model_low.glb"
+      },
+      "physics": {
+        "mass": 0.01,
+        "material": "plastic"
+      },
+      "dimensions": {
+        "length": 20,
+        "width": 15,
+        "height": 3
+      },
+      "educational_level": ["high"]
+    },
+    {
+      "part_id": "accelerometer",
+      "name": "Accelerometer",
+      "type": "sensor",
+      "category": "sensors",
+      "tags": ["acceleration", "motion", "gravity"],
+      "priority": 3,
+      "source": "reuse",
+      "license": "CC-BY-4.0",
+      "description": "Accelerometer for motion and tilt detection",
+      "model_url": "/assets/parts/accelerometer/model.glb",
+      "thumbnail_url": "/assets/parts/accelerometer/thumbnail.png",
+      "icon_url": "/assets/parts/accelerometer/icon.svg",
+      "metadata_url": "/assets/parts/accelerometer/metadata.json",
+      "collision_url": "/assets/parts/accelerometer/collision.glb",
+      "lod_urls": {
+        "high": "/assets/parts/accelerometer/model_high.glb",
+        "medium": "/assets/parts/accelerometer/model.glb",
+        "low": "/assets/parts/accelerometer/model_low.glb"
+      },
+      "physics": {
+        "mass": 0.008,
+        "material": "plastic"
+      },
+      "dimensions": {
+        "length": 18,
+        "width": 14,
+        "height": 2
+      },
+      "educational_level": ["high"]
+    },
+    {
+      "part_id": "magnetometer",
+      "name": "Magnetometer",
+      "type": "sensor",
+      "category": "sensors",
+      "tags": ["compass", "magnetic", "navigation"],
+      "priority": 3,
+      "source": "reuse",
+      "license": "CC-BY-4.0",
+      "description": "Magnetometer/compass for navigation",
+      "model_url": "/assets/parts/magnetometer/model.glb",
+      "thumbnail_url": "/assets/parts/magnetometer/thumbnail.png",
+      "icon_url": "/assets/parts/magnetometer/icon.svg",
+      "metadata_url": "/assets/parts/magnetometer/metadata.json",
+      "collision_url": "/assets/parts/magnetometer/collision.glb",
+      "lod_urls": {
+        "high": "/assets/parts/magnetometer/model_high.glb",
+        "medium": "/assets/parts/magnetometer/model.glb",
+        "low": "/assets/parts/magnetometer/model_low.glb"
+      },
+      "physics": {
+        "mass": 0.007,
+        "material": "plastic"
+      },
+      "dimensions": {
+        "length": 16,
+        "width": 12,
+        "height": 2
+      },
+      "educational_level": ["high"]
+    },
+    {
+      "part_id": "microcontroller",
+      "name": "Microcontroller",
+      "type": "controller",
+      "category": "controllers",
+      "tags": ["brain", "programming", "arduino"],
+      "priority": 3,
+      "source": "reuse",
+      "license": "CC-BY-SA-4.0",
+      "description": "Arduino-style microcontroller board",
+      "model_url": "/assets/parts/microcontroller/model.glb",
+      "thumbnail_url": "/assets/parts/microcontroller/thumbnail.png",
+      "icon_url": "/assets/parts/microcontroller/icon.svg",
+      "metadata_url": "/assets/parts/microcontroller/metadata.json",
+      "collision_url": "/assets/parts/microcontroller/collision.glb",
+      "lod_urls": {
+        "high": "/assets/parts/microcontroller/model_high.glb",
+        "medium": "/assets/parts/microcontroller/model.glb",
+        "low": "/assets/parts/microcontroller/model_low.glb"
+      },
+      "physics": {
+        "mass": 0.025,
+        "material": "plastic"
+      },
+      "dimensions": {
+        "length": 68.6,
+        "width": 53.4,
+        "height": 8
+      },
+      "educational_level": ["middle", "high"]
+    },
+    {
+      "part_id": "motor_driver",
+      "name": "Motor Driver",
+      "type": "driver",
+      "category": "controllers",
+      "tags": ["control", "power", "amplifier"],
+      "priority": 3,
+      "source": "custom",
+      "license": "MIT",
+      "description": "Motor driver board for controlling DC motors",
+      "model_url": "/assets/parts/motor_driver/model.glb",
+      "thumbnail_url": "/assets/parts/motor_driver/thumbnail.png",
+      "icon_url": "/assets/parts/motor_driver/icon.svg",
+      "metadata_url": "/assets/parts/motor_driver/metadata.json",
+      "collision_url": "/assets/parts/motor_driver/collision.glb",
+      "lod_urls": {
+        "high": "/assets/parts/motor_driver/model_high.glb",
+        "medium": "/assets/parts/motor_driver/model.glb",
+        "low": "/assets/parts/motor_driver/model_low.glb"
+      },
+      "physics": {
+        "mass": 0.03,
+        "material": "plastic"
+      },
+      "dimensions": {
+        "length": 43,
+        "width": 33,
+        "height": 8
+      },
+      "educational_level": ["middle", "high"]
+    },
+    {
+      "part_id": "bracket_mount",
+      "name": "Mounting Bracket",
+      "type": "mount",
+      "category": "structural",
+      "tags": ["bracket", "mount", "connector"],
+      "priority": 2,
+      "source": "custom",
+      "license": "MIT",
+      "description": "Universal mounting bracket for sensors and components",
+      "model_url": "/assets/parts/bracket_mount/model.glb",
+      "thumbnail_url": "/assets/parts/bracket_mount/thumbnail.png",
+      "icon_url": "/assets/parts/bracket_mount/icon.svg",
+      "metadata_url": "/assets/parts/bracket_mount/metadata.json",
+      "collision_url": "/assets/parts/bracket_mount/collision.glb",
+      "lod_urls": {
+        "high": "/assets/parts/bracket_mount/model_high.glb",
+        "medium": "/assets/parts/bracket_mount/model.glb",
+        "low": "/assets/parts/bracket_mount/model_low.glb"
+      },
+      "physics": {
+        "mass": 0.05,
+        "material": "aluminum"
+      },
+      "dimensions": {
+        "length": 40,
+        "width": 20,
+        "height": 30
+      },
+      "educational_level": ["elementary", "middle", "high"]
+    },
+    {
+      "part_id": "wheel_omni",
+      "name": "Omni Wheel",
+      "type": "wheel",
+      "category": "actuators",
+      "tags": ["omni", "holonomic", "advanced"],
+      "priority": 3,
+      "source": "custom",
+      "license": "MIT",
+      "description": "Omni-directional wheel for holonomic movement",
+      "model_url": "/assets/parts/wheel_omni/model.glb",
+      "thumbnail_url": "/assets/parts/wheel_omni/thumbnail.png",
+      "icon_url": "/assets/parts/wheel_omni/icon.svg",
+      "metadata_url": "/assets/parts/wheel_omni/metadata.json",
+      "collision_url": "/assets/parts/wheel_omni/collision.glb",
+      "lod_urls": {
+        "high": "/assets/parts/wheel_omni/model_high.glb",
+        "medium": "/assets/parts/wheel_omni/model.glb",
+        "low": "/assets/parts/wheel_omni/model_low.glb"
+      },
+      "physics": {
+        "mass": 0.12,
+        "material": "plastic"
+      },
+      "dimensions": {
+        "diameter": 60,
+        "width": 24
+      },
+      "educational_level": ["high"]
+    },
+    {
+      "part_id": "connector_cable",
+      "name": "Connector Cable",
+      "type": "cable",
+      "category": "structural",
+      "tags": ["wire", "connection", "electrical"],
+      "priority": 3,
+      "source": "custom",
+      "license": "MIT",
+      "description": "Universal connector cable for electrical connections",
+      "model_url": "/assets/parts/connector_cable/model.glb",
+      "thumbnail_url": "/assets/parts/connector_cable/thumbnail.png",
+      "icon_url": "/assets/parts/connector_cable/icon.svg",
+      "metadata_url": "/assets/parts/connector_cable/metadata.json",
+      "collision_url": "/assets/parts/connector_cable/collision.glb",
+      "lod_urls": {
+        "high": "/assets/parts/connector_cable/model_high.glb",
+        "medium": "/assets/parts/connector_cable/model.glb",
+        "low": "/assets/parts/connector_cable/model_low.glb"
+      },
+      "physics": {
+        "mass": 0.02,
+        "material": "plastic"
+      },
+      "dimensions": {
+        "length": 200,
+        "diameter": 3
+      },
+      "educational_level": ["elementary", "middle", "high"]
+    }
+  ]
+}

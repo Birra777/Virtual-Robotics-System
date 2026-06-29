@@ -1,0 +1,147 @@
+syntax = "proto3";
+package sim.v1;
+
+import "google/api/annotations.proto";
+
+message WorldRef { string id = 1; }
+message RobotRef { string id = 1; }
+
+message StartSessionRequest {
+  string user_id = 1;
+  WorldRef world = 2;
+  repeated RobotRef robots = 3;
+  uint32 target_fps = 4; // 0 = engine default
+  bool deterministic = 5;
+}
+
+message StartSessionResponse {
+  string session_id = 1;
+  string engine_endpoint = 2;
+}
+
+message StepCommand {
+  string session_id = 1;
+  // Duration in sim-time (ms). 0 = "run as fast as realtime".
+  uint32 step_ms = 2;
+}
+
+message ControlCommand {
+  string session_id = 1;
+  string robot_id = 2;
+  // Example: normalized [-1,1] per actuator; encode more richly as needed.
+  repeated float actuators = 3;
+}
+
+message SensorFrame {
+  string session_id = 1;
+  string sensor_id = 2;
+  uint64 sim_time_ns = 3;
+  bytes payload = 4; // e.g., depth image, point cloud, compressed camera frame
+  string mime = 5;   // "image/jpeg", "application/pcd", etc.
+}
+
+message SessionId { string session_id = 1; }
+message Empty {}
+
+// Vector3 for positions, velocities, etc.
+message Vector3 {
+  float x = 1;
+  float y = 2;
+  float z = 3;
+}
+
+// Quaternion for rotations
+message Quaternion {
+  float w = 1;
+  float x = 2;
+  float y = 3;
+  float z = 4;
+}
+
+// Transform for object positioning
+message Transform {
+  Vector3 position = 1;
+  Quaternion rotation = 2;
+  Vector3 scale = 3;
+}
+
+// Robot component definitions
+message RobotComponent {
+  string id = 1;
+  string type = 2; // "chassis", "wheel", "sensor", "motor", "arm"
+  Transform transform = 3;
+  map<string, string> properties = 4;
+}
+
+// Robot definition
+message Robot {
+  string id = 1;
+  string name = 2;
+  repeated RobotComponent components = 3;
+  Transform initial_transform = 4;
+}
+
+// World object definition
+message WorldObject {
+  string id = 1;
+  string type = 2; // "static", "dynamic", "ground"
+  Transform transform = 3;
+  string mesh_path = 4;
+  float mass = 5;
+}
+
+// World definition
+message World {
+  string id = 1;
+  string name = 2;
+  repeated WorldObject objects = 3;
+  Vector3 gravity = 4;
+}
+
+// Physics state update
+message PhysicsState {
+  string object_id = 1;
+  Transform transform = 2;
+  Vector3 linear_velocity = 3;
+  Vector3 angular_velocity = 4;
+}
+
+message SimulationState {
+  uint64 sim_time_ns = 1;
+  repeated PhysicsState physics_states = 2;
+}
+
+service Orchestrator {
+  rpc StartSession (StartSessionRequest) returns (StartSessionResponse) {
+    option (google.api.http) = {
+      post: "/api/v1/sessions"
+      body: "*"
+    };
+  }
+  rpc StopSession  (SessionId) returns (Empty) {
+    option (google.api.http) = {
+      delete: "/api/v1/sessions/{session_id}"
+    };
+  }
+  rpc GetSessionStatus (SessionId) returns (SessionStatus) {
+    option (google.api.http) = {
+      get: "/api/v1/sessions/{session_id}"
+    };
+  }
+}
+
+message SessionStatus {
+  string session_id = 1;
+  bool active = 2;
+  uint64 sim_time_ns = 3;
+  uint32 fps = 4;
+}
+
+service Engine {
+  rpc Step   (StepCommand) returns (Empty);
+  rpc Control(ControlCommand) returns (Empty);
+  rpc StreamSensors(SessionId) returns (stream SensorFrame);
+  rpc StreamState(SessionId) returns (stream SimulationState);
+  rpc LoadWorld(World) returns (Empty);
+  rpc SpawnRobot(Robot) returns (Empty);
+}

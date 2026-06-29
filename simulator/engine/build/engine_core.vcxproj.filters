@@ -1,0 +1,37 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="17.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+    <ClCompile Include="C:\Users\Ponti\Desktop\robotics-simulation-platform\simulator\engine\src\Clock.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="C:\Users\Ponti\Desktop\robotics-simulation-platform\simulator\engine\src\Engine_simple.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="C:\Users\Ponti\Desktop\robotics-simulation-platform\simulator\engine\ecs\Registry.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="C:\Users\Ponti\Desktop\robotics-simulation-platform\simulator\engine\ecs\Entity.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="C:\Users\Ponti\Desktop\robotics-simulation-platform\simulator\engine\ecs\Component.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="C:\Users\Ponti\Desktop\robotics-simulation-platform\simulator\engine\ecs\System.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="C:\Users\Ponti\Desktop\robotics-simulation-platform\simulator\engine\ecs\SystemGraph.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="C:\Users\Ponti\Desktop\robotics-simulation-platform\simulator\engine\physics\PhysicsInterface.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <CustomBuild Include="C:\Users\Ponti\Desktop\robotics-simulation-platform\simulator\engine\CMakeLists.txt" />
+  </ItemGroup>
+  <ItemGroup>
+    <Filter Include="Source Files">
+      <UniqueIdentifier>{F5B6BB8D-111B-3A13-A7D2-5372A911F73B}</UniqueIdentifier>
+    </Filter>
+  </ItemGroup>
+</Project>

@@ -1,0 +1,945 @@
+package main
+
+import (
+	"context"
+	"crypto/tls"
+	"embed"
+	"encoding/json"
+	"fmt"
+	"io/fs"
+	"log"
+	"net/http"
+	"os"
+	"os/signal"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"syscall"
+	"time"
+
+	"github.com/gin-contrib/cors"
+	"github.com/gin-contrib/gzip"
+	"github.com/gin-contrib/secure"
+	"github.com/gin-contrib/static"
+	"github.com/gin-gonic/gin"
+	"github.com/golang-jwt/jwt/v5"
+	"github.com/gorilla/websocket"
+	"golang.org/x/crypto/bcrypt"
+	"golang.org/x/time/rate"
+	"google.golang.org/grpc"
+	"google.golang.org/grpc/credentials/insecure"
+
+	// pb "github.com/robotics-simulation/simulator/proto" // Commented out for testing
+)
+
+//go:embed static/*
+var staticFiles embed.FS
+
+// Configuration
+type Config struct {
+	Port              string
+	HTTPSPort         string
+	Environment       string
+	JWTSecret         string
+	CORSOrigin        string
+	EnableHTTPS       bool
+	SSLCertPath       string
+	SSLKeyPath        string
+	OrchestratorAddr  string
+	DatabaseURL       string
+	RedisURL          string
+	LogLevel          string
+	RateLimitRPS      int
+	RateLimitBurst    int
+	SessionTimeout    time.Duration
+}
+
+// Server represents the main web server
+type Server struct {
+	config          *Config
+	router          *gin.Engine
+	httpServer      *http.Server
+	httpsServer     *http.Server
+	orchestrator    pb.OrchestratorClient
+	userService     *UserService
+	projectService  *ProjectService
+	sessionService  *SessionService
+	wsHub           *WebSocketHub
+	rateLimiter     *rate.Limiter
+}
+
+// User represents a user in the system
+type User struct {
+	ID        string    `json:"id" db:"id"`
+	Username  string    `json:"username" db:"username"`
+	Email     string    `json:"email" db:"email"`
+	Password  string    `json:"-" db:"password_hash"`
+	Role      string    `json:"role" db:"role"`
+	Active    bool      `json:"active" db:"active"`
+	CreatedAt time.Time `json:"created_at" db:"created_at"`
+	UpdatedAt time.Time `json:"updated_at" db:"updated_at"`
+}
+
+// Project represents a simulation project
+type Project struct {
+	ID          string    `json:"id" db:"id"`
+	UserID      string    `json:"user_id" db:"user_id"`
+	Name        string    `json:"name" db:"name"`
+	Description string    `json:"description" db:"description"`
+	Data        string    `json:"data" db:"data"` // JSON serialized project data
+	Public      bool      `json:"public" db:"public"`
+	CreatedAt   time.Time `json:"created_at" db:"created_at"`
+	UpdatedAt   time.Time `json:"updated_at" db:"updated_at"`
+}
+
+// SimulationSession represents an active simulation session
+type SimulationSession struct {
+	ID           string    `json:"id"`
+	UserID       string    `json:"user_id"`
+	ProjectID    string    `json:"project_id,omitempty"`
+	Status       string    `json:"status"`
+	EngineAddr   string    `json:"engine_addr,omitempty"`
+	StartedAt    time.Time `json:"started_at"`
+	LastActivity time.Time `json:"last_activity"`
+}
+
+func main() {
+	config := loadConfig()
+
+	// Setup logging
+	if config.Environment == "production" {
+		gin.SetMode(gin.ReleaseMode)
+	}
+
+	// Create server
+	server, err := NewServer(config)
+	if err != nil {
+		log.Fatalf("Failed to create server: %v", err)
+	}
+
+	// Setup routes
+	server.setupRoutes()
+
+	// Start server
+	if err := server.Start(); err != nil {
+		log.Fatalf("Failed to start server: %v", err)
+	}
+}
+
+func loadConfig() *Config {
+	return &Config{
+		Port:              getEnv("PORT", "3000"),
+		HTTPSPort:         getEnv("HTTPS_PORT", "3443"),
+		Environment:       getEnv("NODE_ENV", "development"),
+		JWTSecret:         getEnv("JWT_SECRET", "your-super-secret-key-change-in-production"),
+		CORSOrigin:        getEnv("CORS_ORIGIN", "*"),
+		EnableHTTPS:       getEnv("ENABLE_HTTPS", "false") == "true",
+		SSLCertPath:       getEnv("SSL_CERT_PATH", "./ssl/cert.pem"),
+		SSLKeyPath:        getEnv("SSL_KEY_PATH", "./ssl/key.pem"),
+		OrchestratorAddr:  getEnv("ORCHESTRATOR_ADDR", "localhost:50050"),
+		DatabaseURL:       getEnv("DATABASE_URL", "postgres://localhost/robotics_sim?sslmode=disable"),
+		RedisURL:          getEnv("REDIS_URL", "redis://localhost:6379"),
+		LogLevel:          getEnv("LOG_LEVEL", "info"),
+		RateLimitRPS:      getEnvInt("RATE_LIMIT_RPS", 10),
+		RateLimitBurst:    getEnvInt("RATE_LIMIT_BURST", 20),
+		SessionTimeout:    time.Duration(getEnvInt("SESSION_TIMEOUT_HOURS", 24)) * time.Hour,
+	}
+}
+
+func getEnv(key, defaultValue string) string {
+	if value := os.Getenv(key); value != "" {
+		return value
+	}
+	return defaultValue
+}
+
+func getEnvInt(key string, defaultValue int) int {
+	if value := os.Getenv(key); value != "" {
+		if intValue, err := strconv.Atoi(value); err == nil {
+			return intValue
+		}
+	}
+	return defaultValue
+}
+
+func NewServer(config *Config) (*Server, error) {
+	// Connect to orchestrator
+	conn, err := grpc.Dial(config.OrchestratorAddr, grpc.WithTransportCredentials(insecure.NewCredentials()))
+	if err != nil {
+		return nil, fmt.Errorf("failed to connect to orchestrator: %w", err)
+	}
+
+	// Initialize services
+	userService := NewUserService(config.DatabaseURL)
+	projectService := NewProjectService(config.DatabaseURL)
+	sessionService := NewSessionService(config.RedisURL)
+	wsHub := NewWebSocketHub()
+
+	server := &Server{
+		config:         config,
+		orchestrator:   pb.NewOrchestratorClient(conn),
+		userService:    userService,
+		projectService: projectService,
+		sessionService: sessionService,
+		wsHub:          wsHub,
+		rateLimiter:    rate.NewLimiter(rate.Limit(config.RateLimitRPS), config.RateLimitBurst),
+	}
+
+	return server, nil
+}
+
+func (s *Server) setupRoutes() {
+	router := gin.New()
+
+	// Middleware
+	router.Use(gin.Logger())
+	router.Use(gin.Recovery())
+	router.Use(gzip.Gzip(gzip.DefaultCompression))
+
+	// Security middleware
+	router.Use(secure.New(secure.Config{
+		SSLRedirect:           s.config.EnableHTTPS && s.config.Environment == "production",
+		STSSeconds:            31536000,
+		STSIncludeSubdomains:  true,
+		FrameDeny:             true,
+		ContentTypeNosniff:    true,
+		BrowserXssFilter:     true,
+		ContentSecurityPolicy: "default-src 'self'; script-src 'self' 'unsafe-inline' https://unpkg.com https://cdn.socket.io; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' ws: wss:",
+	}))
+
+	// CORS middleware
+	corsConfig := cors.Config{
+		AllowOrigins:     []string{s.config.CORSOrigin},
+		AllowMethods:     []string{"GET", "POST", "PUT", "DELETE", "OPTIONS"},
+		AllowHeaders:     []string{"Origin", "Content-Type", "Authorization"},
+		AllowCredentials: true,
+		MaxAge:           12 * time.Hour,
+	}
+	if s.config.CORSOrigin == "*" {
+		corsConfig.AllowAllOrigins = true
+	}
+	router.Use(cors.New(corsConfig))
+
+	// Rate limiting middleware
+	router.Use(s.rateLimitMiddleware())
+
+	// Health check
+	router.GET("/health", s.healthCheck)
+
+	// Static files
+	staticFS, _ := fs.Sub(staticFiles, "static")
+	router.Use(static.Serve("/", static.EmbedFolder(staticFS, ".")))
+
+	// API routes
+	api := router.Group("/api")
+	{
+		// Authentication routes
+		auth := api.Group("/auth")
+		{
+			auth.POST("/register", s.register)
+			auth.POST("/login", s.login)
+			auth.POST("/logout", s.authMiddleware(), s.logout)
+			auth.GET("/me", s.authMiddleware(), s.getCurrentUser)
+		}
+
+		// Protected API routes
+		protected := api.Group("/")
+		protected.Use(s.authMiddleware())
+		{
+			// Projects
+			projects := protected.Group("/projects")
+			{
+				projects.GET("", s.getProjects)
+				projects.POST("", s.createProject)
+				projects.GET("/:id", s.getProject)
+				projects.PUT("/:id", s.updateProject)
+				projects.DELETE("/:id", s.deleteProject)
+			}
+
+			// Simulations
+			simulations := protected.Group("/simulations")
+			{
+				simulations.POST("/start", s.startSimulation)
+				simulations.POST("/:id/stop", s.stopSimulation)
+				simulations.GET("/:id/status", s.getSimulationStatus)
+			}
+
+			// Hardware integration
+			hardware := protected.Group("/hardware")
+			{
+				hardware.POST("/connect", s.connectHardware)
+				hardware.POST("/disconnect", s.disconnectHardware)
+				hardware.GET("/status", s.getHardwareStatus)
+			}
+		}
+	}
+
+	// WebSocket endpoint
+	router.GET("/ws", s.authMiddleware(), s.handleWebSocket)
+
+	// Catch-all for SPA
+	router.NoRoute(func(c *gin.Context) {
+		if strings.HasPrefix(c.Request.URL.Path, "/api/") {
+			c.JSON(http.StatusNotFound, gin.H{"error": "API endpoint not found"})
+			return
+		}
+		c.File("./static/index.html")
+	})
+
+	s.router = router
+}
+
+func (s *Server) Start() error {
+	// Setup HTTP server
+	s.httpServer = &http.Server{
+		Addr:         ":" + s.config.Port,
+		Handler:      s.router,
+		ReadTimeout:  30 * time.Second,
+		WriteTimeout: 30 * time.Second,
+		IdleTimeout:  120 * time.Second,
+	}
+
+	// Setup HTTPS server if enabled
+	if s.config.EnableHTTPS {
+		cert, err := tls.LoadX509KeyPair(s.config.SSLCertPath, s.config.SSLKeyPath)
+		if err != nil {
+			log.Printf("Warning: Failed to load SSL certificates: %v", err)
+			s.config.EnableHTTPS = false
+		} else {
+			s.httpsServer = &http.Server{
+				Addr:         ":" + s.config.HTTPSPort,
+				Handler:      s.router,
+				TLSConfig:    &tls.Config{Certificates: []tls.Certificate{cert}},
+				ReadTimeout:  30 * time.Second,
+				WriteTimeout: 30 * time.Second,
+				IdleTimeout:  120 * time.Second,
+			}
+		}
+	}
+
+	// Start WebSocket hub
+	go s.wsHub.Start()
+
+	// Graceful shutdown
+	quit := make(chan os.Signal, 1)
+	signal.Notify(quit, syscall.SIGINT, syscall.SIGTERM)
+
+	// Start HTTP server
+	go func() {
+		log.Printf("✅ HTTP Server starting on port %s", s.config.Port)
+		log.Printf("📝 Environment: %s", s.config.Environment)
+		log.Printf("🔒 CORS Origin: %s", s.config.CORSOrigin)
+
+		if err := s.httpServer.ListenAndServe(); err != nil && err != http.ErrServerClosed {
+			log.Fatalf("❌ HTTP server error: %v", err)
+		}
+	}()
+
+	// Start HTTPS server if enabled
+	if s.config.EnableHTTPS && s.httpsServer != nil {
+		go func() {
+			log.Printf("✅ HTTPS Server starting on port %s", s.config.HTTPSPort)
+			if err := s.httpsServer.ListenAndServeTLS("", ""); err != nil && err != http.ErrServerClosed {
+				log.Fatalf("❌ HTTPS server error: %v", err)
+			}
+		}()
+	}
+
+	// Wait for shutdown signal
+	<-quit
+	log.Println("🔄 Shutting down servers...")
+
+	// Graceful shutdown with timeout
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+
+	// Shutdown servers
+	if err := s.httpServer.Shutdown(ctx); err != nil {
+		log.Printf("❌ HTTP server shutdown error: %v", err)
+	}
+
+	if s.httpsServer != nil {
+		if err := s.httpsServer.Shutdown(ctx); err != nil {
+			log.Printf("❌ HTTPS server shutdown error: %v", err)
+		}
+	}
+
+	// Close services
+	s.wsHub.Stop()
+	s.userService.Close()
+	s.projectService.Close()
+	s.sessionService.Close()
+
+	log.Println("✅ Server shutdown complete")
+	return nil
+}
+
+// Middleware functions
+func (s *Server) rateLimitMiddleware() gin.HandlerFunc {
+	return func(c *gin.Context) {
+		if !s.rateLimiter.Allow() {
+			c.JSON(http.StatusTooManyRequests, gin.H{
+				"error": "Rate limit exceeded",
+				"retry_after": time.Second.String(),
+			})
+			c.Abort()
+			return
+		}
+		c.Next()
+	}
+}
+
+func (s *Server) authMiddleware() gin.HandlerFunc {
+	return func(c *gin.Context) {
+		authHeader := c.GetHeader("Authorization")
+		if authHeader == "" {
+			c.JSON(http.StatusUnauthorized, gin.H{"error": "Authorization header required"})
+			c.Abort()
+			return
+		}
+
+		tokenString := strings.TrimPrefix(authHeader, "Bearer ")
+		if tokenString == authHeader {
+			c.JSON(http.StatusUnauthorized, gin.H{"error": "Bearer token required"})
+			c.Abort()
+			return
+		}
+
+		token, err := jwt.Parse(tokenString, func(token *jwt.Token) (interface{}, error) {
+			if _, ok := token.Method.(*jwt.SigningMethodHMAC); !ok {
+				return nil, fmt.Errorf("unexpected signing method: %v", token.Header["alg"])
+			}
+			return []byte(s.config.JWTSecret), nil
+		})
+
+		if err != nil || !token.Valid {
+			c.JSON(http.StatusUnauthorized, gin.H{"error": "Invalid token"})
+			c.Abort()
+			return
+		}
+
+		claims, ok := token.Claims.(jwt.MapClaims)
+		if !ok {
+			c.JSON(http.StatusUnauthorized, gin.H{"error": "Invalid token claims"})
+			c.Abort()
+			return
+		}
+
+		userID, ok := claims["user_id"].(string)
+		if !ok {
+			c.JSON(http.StatusUnauthorized, gin.H{"error": "Invalid user ID in token"})
+			c.Abort()
+			return
+		}
+
+		c.Set("user_id", userID)
+		c.Set("username", claims["username"])
+		c.Next()
+	}
+}
+
+// Handler functions
+func (s *Server) healthCheck(c *gin.Context) {
+	status := gin.H{
+		"status":    "healthy",
+		"timestamp": time.Now().UTC(),
+		"version":   "2.0.0",
+		"services": gin.H{
+			"web":          "ok",
+			"orchestrator": "ok",
+			"database":     "ok",
+			"redis":        "ok",
+		},
+	}
+
+	// Check orchestrator connection
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+
+	if _, err := s.orchestrator.HealthCheck(ctx, &pb.HealthCheckRequest{}); err != nil {
+		status["services"].(gin.H)["orchestrator"] = "error"
+		status["status"] = "degraded"
+	}
+
+	c.JSON(http.StatusOK, status)
+}
+
+func (s *Server) register(c *gin.Context) {
+	var req struct {
+		Username string `json:"username" binding:"required,min=3,max=20"`
+		Email    string `json:"email" binding:"required,email"`
+		Password string `json:"password" binding:"required,min=8"`
+	}
+
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid request data", "details": err.Error()})
+		return
+	}
+
+	// Check if user exists
+	if exists, err := s.userService.UserExists(req.Username, req.Email); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Database error"})
+		return
+	} else if exists {
+		c.JSON(http.StatusConflict, gin.H{"error": "User already exists"})
+		return
+	}
+
+	// Hash password
+	hashedPassword, err := bcrypt.GenerateFromPassword([]byte(req.Password), bcrypt.DefaultCost)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Password hashing failed"})
+		return
+	}
+
+	// Create user
+	user := &User{
+		ID:       generateID(),
+		Username: req.Username,
+		Email:    req.Email,
+		Password: string(hashedPassword),
+		Role:     "student",
+		Active:   true,
+	}
+
+	if err := s.userService.CreateUser(user); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to create user"})
+		return
+	}
+
+	// Generate JWT token
+	token := jwt.NewWithClaims(jwt.SigningMethodHS256, jwt.MapClaims{
+		"user_id":  user.ID,
+		"username": user.Username,
+		"role":     user.Role,
+		"exp":      time.Now().Add(s.config.SessionTimeout).Unix(),
+	})
+
+	tokenString, err := token.SignedString([]byte(s.config.JWTSecret))
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Token generation failed"})
+		return
+	}
+
+	c.JSON(http.StatusCreated, gin.H{
+		"message": "User created successfully",
+		"token":   tokenString,
+		"user": gin.H{
+			"id":       user.ID,
+			"username": user.Username,
+			"email":    user.Email,
+			"role":     user.Role,
+		},
+	})
+
+	log.Printf("✅ User registered: %s (%s)", user.Username, user.Email)
+}
+
+func (s *Server) login(c *gin.Context) {
+	var req struct {
+		Username string `json:"username" binding:"required"`
+		Password string `json:"password" binding:"required"`
+	}
+
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid request data"})
+		return
+	}
+
+	// Get user
+	user, err := s.userService.GetUserByUsernameOrEmail(req.Username)
+	if err != nil || user == nil || !user.Active {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "Invalid credentials"})
+		return
+	}
+
+	// Verify password
+	if err := bcrypt.CompareHashAndPassword([]byte(user.Password), []byte(req.Password)); err != nil {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "Invalid credentials"})
+		return
+	}
+
+	// Generate JWT token
+	token := jwt.NewWithClaims(jwt.SigningMethodHS256, jwt.MapClaims{
+		"user_id":  user.ID,
+		"username": user.Username,
+		"role":     user.Role,
+		"exp":      time.Now().Add(s.config.SessionTimeout).Unix(),
+	})
+
+	tokenString, err := token.SignedString([]byte(s.config.JWTSecret))
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Token generation failed"})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"message": "Login successful",
+		"token":   tokenString,
+		"user": gin.H{
+			"id":       user.ID,
+			"username": user.Username,
+			"email":    user.Email,
+			"role":     user.Role,
+		},
+	})
+
+	log.Printf("✅ User logged in: %s", user.Username)
+}
+
+func (s *Server) logout(c *gin.Context) {
+	username := c.GetString("username")
+	c.JSON(http.StatusOK, gin.H{"message": "Logout successful"})
+	log.Printf("✅ User logged out: %s", username)
+}
+
+func (s *Server) getCurrentUser(c *gin.Context) {
+	userID := c.GetString("user_id")
+	user, err := s.userService.GetUserByID(userID)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to get user"})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"id":       user.ID,
+		"username": user.Username,
+		"email":    user.Email,
+		"role":     user.Role,
+	})
+}
+
+// Project handlers
+func (s *Server) getProjects(c *gin.Context) {
+	userID := c.GetString("user_id")
+	projects, err := s.projectService.GetProjectsByUserID(userID)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to fetch projects"})
+		return
+	}
+
+	c.JSON(http.StatusOK, projects)
+}
+
+func (s *Server) createProject(c *gin.Context) {
+	var req struct {
+		Name        string      `json:"name" binding:"required,min=1,max=100"`
+		Description string      `json:"description" binding:"max=500"`
+		Data        interface{} `json:"data" binding:"required"`
+		Public      bool        `json:"public"`
+	}
+
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid request data", "details": err.Error()})
+		return
+	}
+
+	userID := c.GetString("user_id")
+
+	// Serialize project data
+	dataBytes, err := json.Marshal(req.Data)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid project data"})
+		return
+	}
+
+	project := &Project{
+		ID:          generateID(),
+		UserID:      userID,
+		Name:        req.Name,
+		Description: req.Description,
+		Data:        string(dataBytes),
+		Public:      req.Public,
+	}
+
+	if err := s.projectService.CreateProject(project); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to create project"})
+		return
+	}
+
+	c.JSON(http.StatusCreated, gin.H{
+		"message": "Project created successfully",
+		"project": gin.H{
+			"id":          project.ID,
+			"name":        project.Name,
+			"description": project.Description,
+			"public":      project.Public,
+			"created_at":  project.CreatedAt,
+		},
+	})
+
+	log.Printf("✅ Project created: %s by %s", project.Name, c.GetString("username"))
+}
+
+func (s *Server) getProject(c *gin.Context) {
+	projectID := c.Param("id")
+	userID := c.GetString("user_id")
+
+	project, err := s.projectService.GetProject(projectID, userID)
+	if err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": "Project not found"})
+		return
+	}
+
+	// Parse project data
+	var data interface{}
+	if err := json.Unmarshal([]byte(project.Data), &data); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to parse project data"})
+		return
+	}
+
+	response := *project
+	c.JSON(http.StatusOK, gin.H{
+		"id":          response.ID,
+		"name":        response.Name,
+		"description": response.Description,
+		"data":        data,
+		"public":      response.Public,
+		"created_at":  response.CreatedAt,
+		"updated_at":  response.UpdatedAt,
+	})
+}
+
+func (s *Server) updateProject(c *gin.Context) {
+	projectID := c.Param("id")
+	userID := c.GetString("user_id")
+
+	var req struct {
+		Name        *string     `json:"name,omitempty" binding:"omitempty,min=1,max=100"`
+		Description *string     `json:"description,omitempty" binding:"omitempty,max=500"`
+		Data        interface{} `json:"data,omitempty"`
+		Public      *bool       `json:"public,omitempty"`
+	}
+
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid request data", "details": err.Error()})
+		return
+	}
+
+	project, err := s.projectService.GetProject(projectID, userID)
+	if err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": "Project not found"})
+		return
+	}
+
+	// Update fields
+	if req.Name != nil {
+		project.Name = *req.Name
+	}
+	if req.Description != nil {
+		project.Description = *req.Description
+	}
+	if req.Data != nil {
+		dataBytes, err := json.Marshal(req.Data)
+		if err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid project data"})
+			return
+		}
+		project.Data = string(dataBytes)
+	}
+	if req.Public != nil {
+		project.Public = *req.Public
+	}
+
+	if err := s.projectService.UpdateProject(project); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to update project"})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"message": "Project updated successfully",
+		"project": gin.H{
+			"id":          project.ID,
+			"name":        project.Name,
+			"description": project.Description,
+			"public":      project.Public,
+			"updated_at":  project.UpdatedAt,
+		},
+	})
+
+	log.Printf("✅ Project updated: %s by %s", project.Name, c.GetString("username"))
+}
+
+func (s *Server) deleteProject(c *gin.Context) {
+	projectID := c.Param("id")
+	userID := c.GetString("user_id")
+
+	project, err := s.projectService.GetProject(projectID, userID)
+	if err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": "Project not found"})
+		return
+	}
+
+	if err := s.projectService.DeleteProject(projectID, userID); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to delete project"})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{"message": "Project deleted successfully"})
+	log.Printf("✅ Project deleted: %s by %s", project.Name, c.GetString("username"))
+}
+
+// Simulation handlers
+func (s *Server) startSimulation(c *gin.Context) {
+	var req struct {
+		ProjectID    string `json:"project_id,omitempty"`
+		WorldConfig  string `json:"world_config"`
+		RobotConfig  string `json:"robot_config"`
+		TargetFPS    int32  `json:"target_fps"`
+		Deterministic bool  `json:"deterministic"`
+	}
+
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid request data"})
+		return
+	}
+
+	userID := c.GetString("user_id")
+	sessionID := generateID()
+
+	// Call orchestrator to start simulation
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+
+	startReq := &pb.StartSessionRequest{
+		UserId:        userID,
+		SessionId:     sessionID,
+		WorldConfig:   req.WorldConfig,
+		RobotConfig:   req.RobotConfig,
+		TargetFps:     req.TargetFPS,
+		Deterministic: req.Deterministic,
+	}
+
+	resp, err := s.orchestrator.StartSession(ctx, startReq)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to start simulation"})
+		return
+	}
+
+	// Store session
+	session := &SimulationSession{
+		ID:           sessionID,
+		UserID:       userID,
+		ProjectID:    req.ProjectID,
+		Status:       "starting",
+		EngineAddr:   resp.EngineEndpoint,
+		StartedAt:    time.Now(),
+		LastActivity: time.Now(),
+	}
+
+	if err := s.sessionService.StoreSession(session); err != nil {
+		log.Printf("Warning: Failed to store session: %v", err)
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"message":         "Simulation started successfully",
+		"session_id":      sessionID,
+		"engine_endpoint": resp.EngineEndpoint,
+	})
+
+	log.Printf("🚀 Simulation started: %s by %s", sessionID, c.GetString("username"))
+}
+
+func (s *Server) stopSimulation(c *gin.Context) {
+	sessionID := c.Param("id")
+	userID := c.GetString("user_id")
+
+	// Verify session ownership
+	session, err := s.sessionService.GetSession(sessionID)
+	if err != nil || session.UserID != userID {
+		c.JSON(http.StatusNotFound, gin.H{"error": "Session not found"})
+		return
+	}
+
+	// Call orchestrator to stop simulation
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+
+	stopReq := &pb.StopSessionRequest{
+		SessionId: sessionID,
+	}
+
+	_, err = s.orchestrator.StopSession(ctx, stopReq)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to stop simulation"})
+		return
+	}
+
+	// Update session status
+	session.Status = "stopped"
+	s.sessionService.StoreSession(session)
+
+	c.JSON(http.StatusOK, gin.H{"message": "Simulation stopped successfully"})
+	log.Printf("⏹️ Simulation stopped: %s by %s", sessionID, c.GetString("username"))
+}
+
+func (s *Server) getSimulationStatus(c *gin.Context) {
+	sessionID := c.Param("id")
+	userID := c.GetString("user_id")
+
+	session, err := s.sessionService.GetSession(sessionID)
+	if err != nil || session.UserID != userID {
+		c.JSON(http.StatusNotFound, gin.H{"error": "Session not found"})
+		return
+	}
+
+	c.JSON(http.StatusOK, session)
+}
+
+// Hardware handlers (placeholder implementations)
+func (s *Server) connectHardware(c *gin.Context) {
+	// TODO: Implement hardware connection logic
+	c.JSON(http.StatusOK, gin.H{"message": "Hardware connection feature coming soon"})
+}
+
+func (s *Server) disconnectHardware(c *gin.Context) {
+	// TODO: Implement hardware disconnection logic
+	c.JSON(http.StatusOK, gin.H{"message": "Hardware disconnection feature coming soon"})
+}
+
+func (s *Server) getHardwareStatus(c *gin.Context) {
+	// TODO: Implement hardware status logic
+	c.JSON(http.StatusOK, gin.H{
+		"status": "disconnected",
+		"devices": []interface{}{},
+	})
+}
+
+// WebSocket handler
+func (s *Server) handleWebSocket(c *gin.Context) {
+	userID := c.GetString("user_id")
+	username := c.GetString("username")
+
+	upgrader := websocket.Upgrader{
+		CheckOrigin: func(r *http.Request) bool {
+			return true // In production, implement proper origin checking
+		},
+	}
+
+	conn, err := upgrader.Upgrade(c.Writer, c.Request, nil)
+	if err != nil {
+		log.Printf("❌ WebSocket upgrade error: %v", err)
+		return
+	}
+
+	client := &WSClient{
+		ID:       generateID(),
+		UserID:   userID,
+		Username: username,
+		Conn:     conn,
+		Send:     make(chan []byte, 256),
+		Hub:      s.wsHub,
+	}
+
+	s.wsHub.Register <- client
+
+	go client.WritePump()
+	go client.ReadPump()
+
+	log.Printf("✅ WebSocket connected: %s (%s)", username, client.ID)
+}
+
+// Utility functions
+func generateID() string {
+	return fmt.Sprintf("%d", time.Now().UnixNano())
+}
